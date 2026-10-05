@@ -1341,9 +1341,19 @@ hmac_failed_etm_disabled:
 
         }
 
-        status = psa_cipher_finish(&cipher_op,
-                                   data + olen, rec->data_len - olen,
+        if (psa_crypto_override_is_smw()) {
+            if (olen == rec->data_len) {
+                unsigned char dummy[16];
+                status = psa_cipher_finish(&cipher_op,
+                                   dummy, sizeof(dummy),
                                    &part_len);
+            }
+        }
+        else {
+            status = psa_cipher_finish(&cipher_op,
+                                    data + olen, rec->data_len - olen,
+                                    &part_len);
+        }
 
         if (status != PSA_SUCCESS) {
             ret = PSA_TO_MBEDTLS_ERR(status);
@@ -1397,6 +1407,28 @@ hmac_failed_etm_disabled:
             MBEDTLS_SSL_DEBUG_BUF(4, "MAC'd meta-data", add_data,
                                   add_data_len);
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
+            if (psa_crypto_override_is_smw()) {
+                size_t msg_len = add_data_len + rec->data_len;
+                unsigned char* msg = malloc(add_data_len + rec->data_len);
+                if (!msg) {
+                    status = PSA_ERROR_INSUFFICIENT_MEMORY;
+                    goto hmac_failed_etm_enabled;
+                }
+
+                memcpy(msg, add_data, add_data_len);
+                memcpy(msg + add_data_len, data, rec->data_len);
+
+                status = psa_mac_compute(transform->psa_mac_enc, transform->psa_mac_alg,
+                                        msg, msg_len, mac, MBEDTLS_SSL_MAC_ADD,
+                                        &sign_mac_length);
+                free(msg);
+                if (status != PSA_SUCCESS) {
+                    goto hmac_failed_etm_enabled;
+                }
+
+                goto after_hmac_compute;
+            }
+
             status = psa_mac_sign_setup(&operation, transform->psa_mac_enc,
                                         transform->psa_mac_alg);
             if (status != PSA_SUCCESS) {
@@ -1440,6 +1472,7 @@ hmac_failed_etm_disabled:
             }
 #endif /* MBEDTLS_USE_PSA_CRYPTO */
 
+after_hmac_compute:
             memcpy(data + rec->data_len, mac, transform->maclen);
 
             rec->data_len += transform->maclen;
@@ -1450,7 +1483,10 @@ hmac_failed_etm_enabled:
             mbedtls_platform_zeroize(mac, transform->maclen);
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
             ret = PSA_TO_MBEDTLS_ERR(status);
-            status = psa_mac_abort(&operation);
+            if (psa_crypto_override_is_smw())
+                (void)status;
+            else
+                status = psa_mac_abort(&operation);
             if (ret == 0 && status != PSA_SUCCESS) {
                 ret = PSA_TO_MBEDTLS_ERR(status);
             }
@@ -1747,6 +1783,28 @@ int mbedtls_ssl_decrypt_buf(mbedtls_ssl_context const *ssl,
             MBEDTLS_SSL_DEBUG_BUF(4, "MAC'd meta-data", add_data,
                                   add_data_len);
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
+            if (psa_crypto_override_is_smw()) {
+                size_t msg_len = add_data_len + rec->data_len;
+                unsigned char* msg = malloc(add_data_len + rec->data_len);
+                if (!msg) {
+                    status = PSA_ERROR_INSUFFICIENT_MEMORY;
+                    goto hmac_failed_etm_enabled;
+                }
+
+                memcpy(msg, add_data, add_data_len);
+                memcpy(msg + add_data_len, data, rec->data_len);
+
+                status = psa_mac_verify(transform->psa_mac_dec, transform->psa_mac_alg,
+                                        msg, msg_len, data + rec->data_len,
+                                        transform->maclen);
+                free(msg);
+                if (status != PSA_SUCCESS) {
+                    goto hmac_failed_etm_enabled;
+                }
+
+                goto after_hmac_verify;
+            }
+
             status = psa_mac_verify_setup(&operation, transform->psa_mac_dec,
                                           transform->psa_mac_alg);
             if (status != PSA_SUCCESS) {
@@ -1802,12 +1860,16 @@ int mbedtls_ssl_decrypt_buf(mbedtls_ssl_context const *ssl,
                 goto hmac_failed_etm_enabled;
             }
 #endif /* MBEDTLS_USE_PSA_CRYPTO */
+after_hmac_verify:
             auth_done++;
 
 hmac_failed_etm_enabled:
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
             ret = PSA_TO_MBEDTLS_ERR(status);
-            status = psa_mac_abort(&operation);
+            if (psa_crypto_override_is_smw())
+                (void)status;
+            else
+                status = psa_mac_abort(&operation);
             if (ret == 0 && status != PSA_SUCCESS) {
                 ret = PSA_TO_MBEDTLS_ERR(status);
             }

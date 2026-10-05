@@ -2,6 +2,7 @@
  *  TLS 1.3 key schedule
  *
  *  Copyright The Mbed TLS Contributors
+ *  Copyright 2026 NXP
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
@@ -178,6 +179,74 @@ int mbedtls_ssl_tls13_hkdf_expand_label(
                                 hkdf_label,
                                 &hkdf_label_len);
 
+    int is_key = 0;
+    int is_secret = 0;
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    mbedtls_ssl_handshake_params *handshake = NULL;
+
+    if (psa_crypto_override_is_smw()) {
+        handshake = decode_ptr(secret);
+        if (!handshake || !handshake->ciphersuite_info)
+            return PSA_ERROR_GENERIC_ERROR;
+
+        status = psa_key_derivation_setup(&operation, 0x8800D000 | (hash_alg & PSA_ALG_HASH_MASK));
+
+        if (status != PSA_SUCCESS) {
+            goto cleanup;
+        }
+
+        if (!memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(c_hs_traffic)) ||
+            !memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(s_hs_traffic)) ||
+            !memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(c_ap_traffic)) ||
+            !memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(s_ap_traffic)) ||
+            !memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(exp_master)) ||
+            !memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(res_master))) {
+            is_secret = 1;
+
+            psa_set_key_type(&attributes, PSA_KEY_TYPE_DERIVE);
+            psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DERIVE);
+        }
+        else if (!memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(key))) {
+            is_key = 1;
+            size_t taglen = 0;
+            psa_algorithm_t key_alg = PSA_ALG_NONE;
+            psa_key_type_t key_type = PSA_KEY_TYPE_NONE;
+            size_t key_bits = 0;
+
+            status = mbedtls_ssl_cipher_to_psa((mbedtls_cipher_type_t) handshake->ciphersuite_info->cipher, taglen,
+                                        &key_alg, &key_type, &key_bits);
+
+            if (status != PSA_SUCCESS) {
+                goto cleanup;
+            }
+
+            psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
+            psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_ENCRYPT|PSA_KEY_USAGE_DECRYPT);
+            psa_set_key_algorithm(&attributes, key_alg);
+            psa_set_key_bits(&attributes, key_bits);
+        }
+        else if (!memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(finished))) {
+            is_key = 1;
+
+            psa_set_key_type(&attributes, PSA_KEY_TYPE_HMAC);
+            psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE|PSA_KEY_USAGE_VERIFY_MESSAGE);
+            psa_set_key_algorithm(&attributes, PSA_ALG_HMAC(hash_alg));
+            psa_set_key_bits(&attributes, PSA_HASH_LENGTH(hash_alg) * 8);
+        }
+        else if (!memcmp(label, MBEDTLS_SSL_TLS1_3_LBL_WITH_LEN(iv))) {
+            is_secret = is_key = 0;
+            /* nothing to do */
+        }
+
+        if (is_secret)
+            status = psa_key_derivation_key_agreement(&operation, PSA_KEY_DERIVATION_INPUT_OTHER_SECRET,
+                handshake->xxdh_psa_privkey, handshake->xxdh_psa_peerkey, handshake->xxdh_psa_peerkey_len);
+        else {
+            psa_key_id_t key = decode_key(secret);
+            status = psa_key_derivation_input_key(&operation, PSA_KEY_DERIVATION_INPUT_OTHER_SECRET, key);
+        }
+    }
+    else {
     status = psa_key_derivation_setup(&operation, PSA_ALG_HKDF_EXPAND(hash_alg));
 
     if (status != PSA_SUCCESS) {
@@ -192,6 +261,7 @@ int mbedtls_ssl_tls13_hkdf_expand_label(
     if (status != PSA_SUCCESS) {
         goto cleanup;
     }
+    }
 
     status = psa_key_derivation_input_bytes(&operation,
                                             PSA_KEY_DERIVATION_INPUT_INFO,
@@ -202,6 +272,12 @@ int mbedtls_ssl_tls13_hkdf_expand_label(
         goto cleanup;
     }
 
+    if (is_secret || is_key) {
+        psa_key_id_t key = PSA_KEY_ID_NULL;
+        status = psa_key_derivation_output_key(&attributes, &operation, &key);
+        encode_ptr_key(buf, handshake, key);
+    }
+    else
     status = psa_key_derivation_output_bytes(&operation,
                                              buf,
                                              buf_len);
@@ -348,6 +424,15 @@ int mbedtls_ssl_tls13_evolve_secret(
 
     psa_key_derivation_operation_t operation =
         PSA_KEY_DERIVATION_OPERATION_INIT;
+
+    if (psa_crypto_override_is_smw()) {
+        if (encoded_ptr(input))
+            encode_ptr_key(secret_new, decode_ptr(input), 0);
+        else if (encoded_ptr(secret_old))
+            encode_ptr_key(secret_new, decode_ptr(secret_old), 0);
+
+        return 0;
+    }
 
     if (!PSA_ALG_IS_HASH(hash_alg)) {
         return MBEDTLS_ERR_SSL_BAD_INPUT_DATA;
@@ -743,6 +828,12 @@ static int ssl_tls13_calc_finished_core(psa_algorithm_t hash_alg,
     }
 
     alg = PSA_ALG_HMAC(hash_alg);
+
+    if (psa_crypto_override_is_smw()) {
+        key = decode_key(finished_key);
+        goto compute_mac;
+    }
+
     psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE);
     psa_set_key_algorithm(&attributes, alg);
     psa_set_key_type(&attributes, PSA_KEY_TYPE_HMAC);
@@ -753,6 +844,7 @@ static int ssl_tls13_calc_finished_core(psa_algorithm_t hash_alg,
         goto exit;
     }
 
+compute_mac:
     status = psa_mac_compute(key, alg, transcript, hash_len,
                              dst, hash_len, dst_len);
     ret = PSA_TO_MBEDTLS_ERR(status);
@@ -1060,6 +1152,13 @@ int mbedtls_ssl_tls13_populate_transform(
     transform->psa_alg = alg;
 
     if (alg != MBEDTLS_SSL_NULL_CIPHER) {
+        if (psa_crypto_override_is_smw()) {
+            transform->psa_key_enc = decode_key(key_enc);
+            transform->psa_key_dec = decode_key(key_dec);
+
+            return 0;
+        }
+
         psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_ENCRYPT);
         psa_set_key_algorithm(&attributes, alg);
         psa_set_key_type(&attributes, key_type);
@@ -1503,6 +1602,11 @@ static int ssl_tls13_key_schedule_stage_handshake(mbedtls_ssl_context *ssl)
                 return MBEDTLS_ERR_SSL_ALLOC_FAILED;
             }
 
+            if (psa_crypto_override_is_smw()) {
+                encode_ptr_key(shared_secret, handshake, 0);
+                goto compute_handshake_secret;
+            }
+
             status = psa_raw_key_agreement(
                 alg, handshake->xxdh_psa_privkey,
                 handshake->xxdh_psa_peerkey, handshake->xxdh_psa_peerkey_len,
@@ -1529,6 +1633,7 @@ static int ssl_tls13_key_schedule_stage_handshake(mbedtls_ssl_context *ssl)
     }
 #endif /* MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_SOME_EPHEMERAL_ENABLED */
 
+compute_handshake_secret:
     /*
      * Compute the Handshake Secret
      */

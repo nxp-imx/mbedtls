@@ -2,6 +2,7 @@
  *  TLS client-side functions
  *
  *  Copyright The Mbed TLS Contributors
+ *  Copyright 2026 NXP
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
@@ -2863,6 +2864,10 @@ static int ssl_write_client_key_exchange(mbedtls_ssl_context *ssl)
         psa_set_key_type(&key_attributes, handshake->xxdh_psa_type);
         psa_set_key_bits(&key_attributes, handshake->xxdh_psa_bits);
 
+        if (psa_crypto_override_is_smw()) {
+            psa_set_key_algorithm(&key_attributes, PSA_ALG_TLS12_PRF(PSA_ALG_ANY_HASH));
+        }
+
         /* Generate ECDH private key. */
         status = psa_generate_key(&key_attributes,
                                   &handshake->xxdh_psa_privkey);
@@ -2890,6 +2895,14 @@ static int ssl_write_client_key_exchange(mbedtls_ssl_context *ssl)
         ssl->out_msg[header_len] = (unsigned char) own_pubkey_len;
         content_len = own_pubkey_len + 1;
 
+        if (psa_crypto_override_is_smw()) {
+            encode_ptr_key(ssl->handshake->premaster, handshake, 0);
+            ssl->handshake->pmslen = 4 + sizeof(void*) + 4 + sizeof(psa_key_id_t);
+            status = PSA_SUCCESS;
+            destruction_status = PSA_SUCCESS;
+        }
+        else {
+
         /* The ECDH secret is the premaster secret used for key derivation. */
 
         /* Compute ECDH shared secret. */
@@ -2903,6 +2916,8 @@ static int ssl_write_client_key_exchange(mbedtls_ssl_context *ssl)
 
         destruction_status = psa_destroy_key(handshake->xxdh_psa_privkey);
         handshake->xxdh_psa_privkey = MBEDTLS_SVC_KEY_ID_INIT;
+
+        }
 
         if (status != PSA_SUCCESS || destruction_status != PSA_SUCCESS) {
             return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;

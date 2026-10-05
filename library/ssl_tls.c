@@ -6768,6 +6768,63 @@ static psa_status_t setup_psa_key_derivation(psa_key_derivation_operation_t *der
 {
     psa_status_t status;
 
+    if (psa_crypto_override_is_smw()) {
+        mbedtls_ssl_handshake_params *handshake = NULL;
+        psa_key_id_t secret_id = PSA_KEY_ID_NULL;
+
+        status = psa_key_derivation_setup(derivation, alg);
+        if (status != PSA_SUCCESS) {
+            return status;
+        }
+
+        if (!memcmp(label, "master secret", label_length) ||
+            !memcmp(label, "extended master secret", label_length)) {
+            handshake = decode_ptr(other_secret);
+        }
+        else {
+            /* other_secret contains master secret */
+            secret_id = decode_key(other_secret);
+        }
+
+        if (PSA_ALG_IS_TLS12_PRF(alg) || PSA_ALG_IS_TLS12_PSK_TO_MS(alg)) {
+            if (label_length > 4096 || seed_length > 4096)
+                return PSA_ERROR_INSUFFICIENT_MEMORY;
+
+            size_t newseedlen = label_length + seed_length;
+            unsigned char* newseed = malloc(newseedlen);
+            if (!newseed) {
+                return PSA_ERROR_INSUFFICIENT_MEMORY;
+            }
+            memcpy(newseed, label, label_length);
+            memcpy(newseed + label_length, seed, seed_length);
+
+            status = psa_key_derivation_input_bytes(derivation,
+                                                    PSA_KEY_DERIVATION_INPUT_SEED,
+                                                    newseed, newseedlen);
+            if (status != PSA_SUCCESS) {
+                free(newseed);
+                return status;
+            }
+
+            if (other_secret != NULL) {
+                if (secret_id != PSA_KEY_ID_NULL) {
+                    status = psa_key_derivation_input_key(derivation,
+                                                        PSA_KEY_DERIVATION_INPUT_SECRET,
+                                                        secret_id);
+                }
+                else if (handshake) {
+                    status = psa_key_derivation_key_agreement(derivation, PSA_KEY_DERIVATION_INPUT_OTHER_SECRET,
+                        handshake->xxdh_psa_privkey, handshake->xxdh_psa_peerkey, handshake->xxdh_psa_peerkey_len);
+                }
+
+                free(newseed);
+                return status;
+            }
+        } else {
+            return PSA_ERROR_NOT_SUPPORTED;
+        }
+    }
+
     status = psa_key_derivation_setup(derivation, alg);
     if (status != PSA_SUCCESS) {
         return status;
@@ -6841,6 +6898,17 @@ static int tls_prf_generic(mbedtls_md_type_t md_type,
         alg = PSA_ALG_TLS12_PRF(PSA_ALG_SHA_256);
     }
 
+    if (psa_crypto_override_is_smw()) {
+        status = setup_psa_key_derivation(&derivation,
+                                master_key, alg,
+                                NULL, 0,
+                                random, rlen,
+                                (unsigned char const *) label,
+                                label_len,
+                                secret, slen,
+                                dlen);
+    }
+    else {
     /* Normally a "secret" should be long enough to be impossible to
      * find by brute force, and in particular should not be empty. But
      * this PRF is also used to derive an IV, in particular in EAP-TLS,
@@ -6868,17 +6936,196 @@ static int tls_prf_generic(mbedtls_md_type_t md_type,
                                       label_len,
                                       NULL, 0,
                                       dlen);
+    }
+
     if (status != PSA_SUCCESS) {
         psa_key_derivation_abort(&derivation);
         psa_destroy_key(master_key);
         return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
     }
 
+    if (!psa_crypto_override_is_smw()) {
     status = psa_key_derivation_output_bytes(&derivation, dstbuf, dlen);
     if (status != PSA_SUCCESS) {
         psa_key_derivation_abort(&derivation);
         psa_destroy_key(master_key);
         return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
+    }
+    }
+    else {
+        mbedtls_ssl_handshake_params *handshake = decode_ptr(secret);
+        if (!handshake || !handshake->ciphersuite_info)
+            return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
+
+        mbedtls_cipher_type_t cipher = handshake->ciphersuite_info->cipher;
+        memset(dstbuf, 0, dlen);
+
+        if (!memcmp(label, "master secret", label_len) ||
+            !memcmp(label, "extended master secret", label_len)) {
+            psa_key_attributes_t output_attributes = PSA_KEY_ATTRIBUTES_INIT;
+            psa_key_id_t output_id = PSA_KEY_ID_NULL;
+
+            status = psa_key_derivation_output_key(&output_attributes, &derivation, &output_id);
+            if (status != PSA_SUCCESS) {
+                psa_key_derivation_abort(&derivation);
+                psa_destroy_key(master_key);
+                return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
+            }
+
+            encode_ptr_key(dstbuf, handshake, output_id);
+        }
+        else if (!memcmp(label, "key expansion", label_len)) {
+            psa_key_id_t output_ids[4] = { 0 };
+            uint8_t output_ivs[2][16] = { 0 };
+            psa_key_attributes_t output_attributes = PSA_KEY_ATTRIBUTES_INIT;
+
+            size_t keylen = 0;
+            size_t maclen = 0;
+            size_t ivlen = 0;
+            size_t nbkeys = 0;
+            size_t nbivs = 0;
+
+            psa_key_type_t key_type = PSA_KEY_TYPE_NONE;
+            psa_algorithm_t key_algorithm = PSA_ALG_NONE;
+            size_t key_bits = 0;
+
+            if (cipher == MBEDTLS_CIPHER_CHACHA20_POLY1305) {
+                keylen = 32;
+                maclen = 0;
+                ivlen = 12;
+
+                nbkeys = 2;
+                nbivs = 2;
+
+                key_type = PSA_KEY_TYPE_AES;
+                key_algorithm = PSA_ALG_CHACHA20_POLY1305;
+                key_bits = 256;
+            }
+            else if (cipher == MBEDTLS_CIPHER_AES_128_GCM) {
+                keylen = 16;
+                maclen = 0;
+                ivlen = 4;
+
+                nbkeys = 2;
+                nbivs = 2;
+
+                key_type = PSA_KEY_TYPE_AES;
+                key_algorithm = PSA_ALG_GCM;
+                key_bits = 128;
+            }
+            else if (cipher == MBEDTLS_CIPHER_AES_256_GCM) {
+                keylen = 32;
+                maclen = 0;
+                ivlen = 4;
+
+                nbkeys = 2;
+                nbivs = 2;
+
+                key_type = PSA_KEY_TYPE_AES;
+                key_algorithm = PSA_ALG_GCM;
+                key_bits = 256;
+            }
+            else if (cipher == MBEDTLS_CIPHER_AES_128_CCM) {
+                keylen = 16;
+                maclen = 0;
+                ivlen = 12;
+
+                nbkeys = 2;
+                nbivs = 2;
+
+                key_type = PSA_KEY_TYPE_AES;
+                key_algorithm = PSA_ALG_CCM;
+                key_bits = 128;
+            }
+            else if (cipher == MBEDTLS_CIPHER_AES_256_CCM) {
+                keylen = 32;
+                maclen = 0;
+                ivlen = 12;
+
+                nbkeys = 2;
+                nbivs = 2;
+
+                key_type = PSA_KEY_TYPE_AES;
+                key_algorithm = PSA_ALG_CCM;
+                key_bits = 256;
+            }
+            else if (cipher == MBEDTLS_CIPHER_AES_128_CBC) {
+                keylen = 16;
+                maclen = 32;
+                ivlen = 16;
+
+                nbkeys = 4;
+                nbivs = 0;
+
+                key_type = PSA_KEY_TYPE_AES;
+                key_algorithm = PSA_ALG_CBC_NO_PADDING;
+                key_bits = 128;
+            }
+            else if (cipher == MBEDTLS_CIPHER_AES_256_CBC) {
+                keylen = 32;
+                maclen = 48;
+                ivlen = 16;
+
+                nbkeys = 4;
+                nbivs = 0;
+
+                key_type = PSA_KEY_TYPE_AES;
+                key_algorithm = PSA_ALG_CBC_NO_PADDING;
+                key_bits = 256;
+            }
+            else
+                return MBEDTLS_ERR_SSL_FEATURE_UNAVAILABLE;
+
+            psa_set_key_type(&output_attributes, key_type);
+            psa_set_key_algorithm(&output_attributes, key_algorithm);
+            psa_set_key_bits(&output_attributes, key_bits);
+            psa_set_key_usage_flags(&output_attributes, PSA_KEY_USAGE_ENCRYPT | PSA_KEY_USAGE_DECRYPT);
+
+            for (size_t i = 0; i < nbkeys; i++) {
+                status = psa_key_derivation_output_key(&output_attributes, &derivation, &output_ids[i]);
+                if (status != PSA_SUCCESS) {
+                    psa_key_derivation_abort(&derivation);
+                    psa_destroy_key(master_key);
+                    return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
+                }
+            }
+
+            for (size_t i = 0; i < nbivs; i++) {
+                status = psa_key_derivation_output_bytes(&derivation, output_ivs[i], ivlen);
+                if (status != PSA_SUCCESS) {
+                    psa_key_derivation_abort(&derivation);
+                    psa_destroy_key(master_key);
+                    return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
+                }
+            }
+
+            size_t off = 0;
+            if (maclen) {
+                encode_key(dstbuf + off, output_ids[2]);
+                off += maclen;
+                encode_key(dstbuf + off, output_ids[3]);
+                off += maclen;
+            }
+            encode_key(dstbuf + off, output_ids[0]);
+            off += keylen;
+            encode_key(dstbuf + off, output_ids[1]);
+            off += keylen;
+            if (ivlen) {
+                memcpy(dstbuf + off, output_ivs[0], ivlen);
+                off += ivlen;
+                memcpy(dstbuf + off, output_ivs[1], ivlen);
+                off += ivlen;
+            }
+        }
+        else if (!memcmp(label, "client finished", label_len) ||
+                !memcmp(label, "server finished", label_len)) {
+            status = psa_key_derivation_output_bytes(&derivation, dstbuf, dlen);
+            if (status != PSA_SUCCESS) {
+                psa_key_derivation_abort(&derivation);
+                psa_destroy_key(master_key);
+                return MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
+            }
+        }
     }
 
     status = psa_key_derivation_abort(&derivation);
@@ -9017,6 +9264,11 @@ static int ssl_tls12_populate_transform(mbedtls_ssl_transform *transform,
     transform->psa_alg = alg;
 
     if (alg != MBEDTLS_SSL_NULL_CIPHER) {
+        if (psa_crypto_override_is_smw()) {
+            transform->psa_key_enc = decode_key(key1);
+            transform->psa_key_dec = decode_key(key2);
+        }
+        else {
         psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_ENCRYPT);
         psa_set_key_algorithm(&attributes, alg);
         psa_set_key_type(&attributes, key_type);
@@ -9041,6 +9293,7 @@ static int ssl_tls12_populate_transform(mbedtls_ssl_transform *transform,
             MBEDTLS_SSL_DEBUG_RET(1, "psa_import_key", ret);
             goto end;
         }
+    }
     }
 #else
     if ((ret = mbedtls_cipher_setup(&transform->cipher_ctx_enc,
@@ -9092,6 +9345,12 @@ static int ssl_tls12_populate_transform(mbedtls_ssl_transform *transform,
     if (mac_key_len != 0) {
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
         transform->psa_mac_alg = PSA_ALG_HMAC(mac_alg);
+
+        if (psa_crypto_override_is_smw()) {
+            transform->psa_mac_enc = decode_key(mac_enc);
+            transform->psa_mac_dec = decode_key(mac_dec);
+            goto end;
+        }
 
         psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE);
         psa_set_key_algorithm(&attributes, PSA_ALG_HMAC(mac_alg));

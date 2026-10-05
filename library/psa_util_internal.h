@@ -133,4 +133,75 @@ static inline void* psa_crypto_override_get_func(const char* name)
             return override_func(__VA_ARGS__); \
     } while (0);
 
+/*
+ * For SMW, some other special handling is needed, since SMW's PSA implementation
+ * generally cannot handle plaintext keys. The MbedTLS behavior is to output to
+ * plaintext buffers and let PSA Crypto drivers interpret the data.
+ *
+ * These are a few helper functions to check if the PSA override implementation is
+ * SMW, and to store/retrieve generic data from plaintext buffers. These will be
+ * used to store the TLS context and key identifiers needed for TLS.
+ */
+static inline int psa_crypto_override_is_smw(void)
+{
+    return psa_crypto_override_enabled() &&
+        strstr(getenv("PSA_OVERRIDE"), "libsmw.so");
+}
+
+static inline void encode_key(unsigned char* buf, psa_key_id_t key)
+{
+    size_t offset = 0;
+
+    memcpy(buf + offset, "KEY#", 4);
+    offset += 4;
+
+    memcpy(buf + offset, &key, sizeof(psa_key_id_t));
+    offset += sizeof(psa_key_id_t);
+}
+
+static inline void encode_ptr_key(unsigned char* buf, void* ptr, psa_key_id_t key)
+{
+    size_t offset = 0;
+
+    memcpy(buf + offset, "PTR#", 4);
+    offset += 4;
+
+    memcpy(buf + offset, &ptr, sizeof(void*));
+    offset += sizeof(void*);
+
+    encode_key(buf + offset, key);
+}
+
+static inline int encoded_ptr(const unsigned char* buf) {
+    return buf && !memcmp(buf, "PTR#", 4);
+}
+
+static inline int encoded_key(const unsigned char* buf) {
+    return buf && !memcmp(buf, "KEY#", 4);
+}
+
+static inline void* decode_ptr(const unsigned char* buf)
+{
+    if (!encoded_ptr(buf))
+        return NULL;
+
+    void** ptr = (void**)(buf + 4);
+    return *ptr;
+}
+
+static inline psa_key_id_t decode_key(const unsigned char* buf)
+{
+    size_t offset = 0;
+
+    if (encoded_ptr(buf) && encoded_key(buf + 4 + sizeof(void*)))
+        offset = 4 + sizeof(void*) + 4;
+    else if (encoded_key(buf))
+        offset = 4;
+    else
+        return PSA_KEY_ID_NULL;
+
+    psa_key_id_t key = *(psa_key_id_t*)(buf + offset);
+    return key;
+}
+
 #endif /* MBEDTLS_PSA_UTIL_INTERNAL_H */

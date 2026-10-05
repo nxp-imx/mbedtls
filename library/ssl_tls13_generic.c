@@ -2,6 +2,7 @@
  *  TLS 1.3 functionality shared between client and server
  *
  *  Copyright The Mbed TLS Contributors
+ *  Copyright 2026 NXP
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
@@ -1603,6 +1604,11 @@ int mbedtls_ssl_tls13_generate_and_write_xxdh_key_exchange(
         alg = PSA_ALG_FFDH;
     }
 #endif
+
+    if (psa_crypto_override_is_smw()) {
+        /* SMW uses a vendor algorithm for TLS1.3 */
+        alg = 0x8800D0FF;
+    }
 
     if (key_type == PSA_KEY_TYPE_NONE) {
         return MBEDTLS_ERR_SSL_HANDSHAKE_FAILURE;
