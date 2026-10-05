@@ -5,6 +5,7 @@
  */
 /*
  *  Copyright The Mbed TLS Contributors
+ *  Copyright 2026 NXP
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
@@ -15,6 +16,9 @@
 #include "mbedtls/psa_util.h"
 
 #include "psa/crypto.h"
+
+#include <dlfcn.h>
+#include <string.h>
 
 #if defined(MBEDTLS_PSA_CRYPTO_CLIENT)
 
@@ -97,4 +101,36 @@ int psa_pk_status_to_mbedtls(psa_status_t status);
                           fallback_f)
 
 #endif /* MBEDTLS_PSA_CRYPTO_CLIENT */
+
+/*
+ * Use a generic method to override the reference PSA implementation with
+ * a custom one (e.g. SMW). The "PSA_OVERRIDE" macro is inserted at the
+ * beginning of all PSA functions, and what it does is:
+ * - checks if the PSA_OVERRIDE environment variable is set (it should be the
+ *   name or path to a shared library which is exporting PSA functions)
+ * - loads the library with dlopen() if not already loaded
+ * - gets a pointer to the exported function and calls it with the right parameters
+ */
+static inline int psa_crypto_override_enabled(void)
+{
+    return (getenv("PSA_OVERRIDE") != NULL);
+}
+
+static inline void* psa_crypto_override_get_func(const char* name)
+{
+    if (!psa_crypto_override_enabled())
+        return NULL;
+
+    void* override_dl = dlopen(getenv("PSA_OVERRIDE"), RTLD_NOW|RTLD_GLOBAL);
+    return override_dl? dlsym(override_dl, name) : NULL;
+}
+
+#define PSA_OVERRIDE(func, ...) \
+    do \
+    { \
+        __typeof__(func) *override_func = (__typeof__(func)*) psa_crypto_override_get_func(#func); \
+        if (override_func) \
+            return override_func(__VA_ARGS__); \
+    } while (0);
+
 #endif /* MBEDTLS_PSA_UTIL_INTERNAL_H */

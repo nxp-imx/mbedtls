@@ -2,6 +2,7 @@
  *  TLS shared functions
  *
  *  Copyright The Mbed TLS Contributors
+ *  Copyright 2026 NXP
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 /*
@@ -980,6 +981,11 @@ static void ssl_handshake_params_init(mbedtls_ssl_handshake_params *handshake)
 #if defined(MBEDTLS_MD_CAN_SHA256)
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
     handshake->fin_sha256_psa = psa_hash_operation_init();
+    if (psa_crypto_override_enabled()) {
+        /* The psa_hash_operation_t structure may have internal padding which is
+         * not initialized, zero it out completely. */
+        memset(&handshake->fin_sha256_psa, 0, sizeof(handshake->fin_sha256_psa));
+    }
 #else
     mbedtls_md_init(&handshake->fin_sha256);
 #endif
@@ -987,6 +993,11 @@ static void ssl_handshake_params_init(mbedtls_ssl_handshake_params *handshake)
 #if defined(MBEDTLS_MD_CAN_SHA384)
 #if defined(MBEDTLS_USE_PSA_CRYPTO)
     handshake->fin_sha384_psa = psa_hash_operation_init();
+    if (psa_crypto_override_enabled()) {
+        /* The psa_hash_operation_t structure may have internal padding which is
+         * not initialized, zero it out completely. */
+        memset(&handshake->fin_sha384_psa, 0, sizeof(handshake->fin_sha384_psa));
+    }
 #else
     mbedtls_md_init(&handshake->fin_sha384);
 #endif
@@ -6483,6 +6494,11 @@ int mbedtls_ssl_get_handshake_transcript(mbedtls_ssl_context *ssl,
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_hash_operation_t *hash_operation_to_clone;
     psa_hash_operation_t hash_operation = psa_hash_operation_init();
+    if (psa_crypto_override_enabled()) {
+        /* The psa_hash_operation_t structure may have internal padding which is
+         * not initialized, zero it out completely. */
+        memset(&hash_operation, 0, sizeof(hash_operation));
+    }
 
     *olen = 0;
 
@@ -7360,6 +7376,11 @@ static int ssl_calc_verify_tls_psa(const mbedtls_ssl_context *ssl,
 {
     psa_status_t status;
     psa_hash_operation_t cloned_op = psa_hash_operation_init();
+    if (psa_crypto_override_enabled()) {
+        /* The psa_hash_operation_t structure may have internal padding which is
+         * not initialized, zero it out completely. */
+        memset(&cloned_op, 0, sizeof(cloned_op));
+    }
 
 #if !defined(MBEDTLS_DEBUG_C)
     (void) ssl;
@@ -8212,6 +8233,11 @@ static int ssl_calc_finished_tls_generic(mbedtls_ssl_context *ssl, void *ctx,
     psa_status_t status;
     psa_hash_operation_t *hs_op = ctx;
     psa_hash_operation_t cloned_op = PSA_HASH_OPERATION_INIT;
+    if (psa_crypto_override_enabled()) {
+        /* The psa_hash_operation_t structure may have internal padding which is
+         * not initialized, zero it out completely. */
+        memset(&cloned_op, 0, sizeof(cloned_op));
+    }
     size_t hash_size;
 #else
     int ret = MBEDTLS_ERR_ERROR_CORRUPTION_DETECTED;
@@ -9215,6 +9241,11 @@ int mbedtls_ssl_get_key_exchange_md_tls1_2(mbedtls_ssl_context *ssl,
 {
     psa_status_t status;
     psa_hash_operation_t hash_operation = PSA_HASH_OPERATION_INIT;
+    if (psa_crypto_override_enabled()) {
+        /* The psa_hash_operation_t structure may have internal padding which is
+         * not initialized, zero it out completely. */
+        memset(&hash_operation, 0, sizeof(hash_operation));
+    }
     psa_algorithm_t hash_alg = mbedtls_md_psa_alg_from_type(md_alg);
 
     MBEDTLS_SSL_DEBUG_MSG(3, ("Perform PSA-based computation of digest of ServerKeyExchange"));

@@ -3,6 +3,7 @@
  */
 /*
  *  Copyright The Mbed TLS Contributors
+ *  Copyright 2026 NXP
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
@@ -1279,6 +1280,8 @@ psa_status_t psa_wipe_key_slot(psa_key_slot_t *slot)
 
 psa_status_t psa_destroy_key(mbedtls_svc_key_id_t key)
 {
+    PSA_OVERRIDE(psa_destroy_key, key);
+
     psa_key_slot_t *slot;
     psa_status_t status; /* status of the last operation */
     psa_status_t overall_status = PSA_SUCCESS;
@@ -1430,6 +1433,8 @@ exit:
 psa_status_t psa_get_key_attributes(mbedtls_svc_key_id_t key,
                                     psa_key_attributes_t *attributes)
 {
+    PSA_OVERRIDE(psa_get_key_attributes, key, attributes);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
 
@@ -1509,6 +1514,8 @@ psa_status_t psa_export_key(mbedtls_svc_key_id_t key,
                             size_t data_size,
                             size_t *data_length)
 {
+    PSA_OVERRIDE(psa_export_key, key, data_external, data_size, data_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -1624,6 +1631,8 @@ psa_status_t psa_export_public_key(mbedtls_svc_key_id_t key,
                                    size_t data_size,
                                    size_t *data_length)
 {
+    PSA_OVERRIDE(psa_export_public_key, key, data_external, data_size, data_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -2079,6 +2088,8 @@ psa_status_t psa_import_key(const psa_key_attributes_t *attributes,
                             size_t data_length,
                             mbedtls_svc_key_id_t *key)
 {
+    PSA_OVERRIDE(psa_import_key, attributes, data_external, data_length, key);
+
     psa_status_t status;
     LOCAL_INPUT_DECLARE(data_external, data);
     psa_key_slot_t *slot = NULL;
@@ -2215,6 +2226,8 @@ psa_status_t psa_copy_key(mbedtls_svc_key_id_t source_key,
                           const psa_key_attributes_t *specified_attributes,
                           mbedtls_svc_key_id_t *target_key)
 {
+    PSA_OVERRIDE(psa_copy_key, source_key, specified_attributes, target_key);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *source_slot = NULL;
@@ -2376,6 +2389,8 @@ static int is_hash_supported(psa_algorithm_t alg)
 
 psa_status_t psa_hash_abort(psa_hash_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_hash_abort, operation);
+
     /* Aborting a non-active operation is allowed */
     if (operation->id == 0) {
         return PSA_SUCCESS;
@@ -2390,6 +2405,8 @@ psa_status_t psa_hash_abort(psa_hash_operation_t *operation)
 psa_status_t psa_hash_setup(psa_hash_operation_t *operation,
                             psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_hash_setup, operation, alg);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     /* A context must be freshly initialized before it can be set up. */
@@ -2424,6 +2441,8 @@ psa_status_t psa_hash_update(psa_hash_operation_t *operation,
                              const uint8_t *input_external,
                              size_t input_length)
 {
+    PSA_OVERRIDE(psa_hash_update, operation, input_external, input_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(input_external, input);
 
@@ -2474,6 +2493,8 @@ psa_status_t psa_hash_finish(psa_hash_operation_t *operation,
                              size_t hash_size,
                              size_t *hash_length)
 {
+    PSA_OVERRIDE(psa_hash_finish, operation, hash_external, hash_size, hash_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_OUTPUT_DECLARE(hash_external, hash);
 
@@ -2491,6 +2512,8 @@ psa_status_t psa_hash_verify(psa_hash_operation_t *operation,
                              const uint8_t *hash_external,
                              size_t hash_length)
 {
+    PSA_OVERRIDE(psa_hash_verify, operation, hash_external, hash_length);
+
     uint8_t actual_hash[PSA_HASH_MAX_SIZE];
     size_t actual_hash_length;
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
@@ -2529,6 +2552,8 @@ psa_status_t psa_hash_compute(psa_algorithm_t alg,
                               uint8_t *hash_external, size_t hash_size,
                               size_t *hash_length)
 {
+    PSA_OVERRIDE(psa_hash_compute, alg, input_external, input_length, hash_external, hash_size, hash_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(input_external, input);
     LOCAL_OUTPUT_DECLARE(hash_external, hash);
@@ -2555,6 +2580,8 @@ psa_status_t psa_hash_compare(psa_algorithm_t alg,
                               const uint8_t *input_external, size_t input_length,
                               const uint8_t *hash_external, size_t hash_length)
 {
+    PSA_OVERRIDE(psa_hash_compare, alg, input_external, input_length, hash_external, hash_length);
+
     uint8_t actual_hash[PSA_HASH_MAX_SIZE];
     size_t actual_hash_length;
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
@@ -2597,6 +2624,8 @@ exit:
 psa_status_t psa_hash_clone(const psa_hash_operation_t *source_operation,
                             psa_hash_operation_t *target_operation)
 {
+    PSA_OVERRIDE(psa_hash_clone, source_operation, target_operation);
+
     if (source_operation->id == 0 ||
         target_operation->id != 0) {
         return PSA_ERROR_BAD_STATE;
@@ -2625,6 +2654,8 @@ psa_status_t psa_hash_clone(const psa_hash_operation_t *source_operation,
 
 psa_status_t psa_mac_abort(psa_mac_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_mac_abort, operation);
+
     /* Aborting a non-active operation is allowed */
     if (operation->id == 0) {
         return PSA_SUCCESS;
@@ -2758,6 +2789,8 @@ psa_status_t psa_mac_sign_setup(psa_mac_operation_t *operation,
                                 mbedtls_svc_key_id_t key,
                                 psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_mac_sign_setup, operation, key, alg);
+
     return psa_mac_setup(operation, key, alg, 1);
 }
 
@@ -2765,6 +2798,8 @@ psa_status_t psa_mac_verify_setup(psa_mac_operation_t *operation,
                                   mbedtls_svc_key_id_t key,
                                   psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_mac_verify_setup, operation, key, alg);
+
     return psa_mac_setup(operation, key, alg, 0);
 }
 
@@ -2772,6 +2807,8 @@ psa_status_t psa_mac_update(psa_mac_operation_t *operation,
                             const uint8_t *input_external,
                             size_t input_length)
 {
+    PSA_OVERRIDE(psa_mac_update, operation, input_external, input_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(input_external, input);
 
@@ -2807,6 +2844,8 @@ psa_status_t psa_mac_sign_finish(psa_mac_operation_t *operation,
                                  size_t mac_size,
                                  size_t *mac_length)
 {
+    PSA_OVERRIDE(psa_mac_sign_finish, operation, mac_external, mac_size, mac_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t abort_status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_OUTPUT_DECLARE(mac_external, mac);
@@ -2865,6 +2904,8 @@ psa_status_t psa_mac_verify_finish(psa_mac_operation_t *operation,
                                    const uint8_t *mac_external,
                                    size_t mac_length)
 {
+    PSA_OVERRIDE(psa_mac_verify_finish, operation, mac_external, mac_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t abort_status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(mac_external, mac);
@@ -2963,6 +3004,8 @@ psa_status_t psa_mac_compute(mbedtls_svc_key_id_t key,
                              size_t mac_size,
                              size_t *mac_length)
 {
+    PSA_OVERRIDE(psa_mac_compute, key, alg, input_external, input_length, mac_external, mac_size, mac_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(input_external, input);
     LOCAL_OUTPUT_DECLARE(mac_external, mac);
@@ -2989,6 +3032,8 @@ psa_status_t psa_mac_verify(mbedtls_svc_key_id_t key,
                             const uint8_t *mac_external,
                             size_t mac_length)
 {
+    PSA_OVERRIDE(psa_mac_verify, key, alg, input_external, input_length, mac_external, mac_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     uint8_t actual_mac[PSA_MAC_MAX_SIZE];
     size_t actual_mac_length;
@@ -3231,6 +3276,8 @@ psa_status_t psa_sign_message(mbedtls_svc_key_id_t key,
                               size_t signature_size,
                               size_t *signature_length)
 {
+    PSA_OVERRIDE(psa_sign_message, key, alg, input_external, input_length, signature_external, signature_size, signature_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(input_external, input);
     LOCAL_OUTPUT_DECLARE(signature_external, signature);
@@ -3289,6 +3336,8 @@ psa_status_t psa_verify_message(mbedtls_svc_key_id_t key,
                                 const uint8_t *signature_external,
                                 size_t signature_length)
 {
+    PSA_OVERRIDE(psa_verify_message, key, alg, input_external, input_length, signature_external, signature_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(input_external, input);
     LOCAL_INPUT_DECLARE(signature_external, signature);
@@ -3363,6 +3412,8 @@ psa_status_t psa_sign_hash(mbedtls_svc_key_id_t key,
                            size_t signature_size,
                            size_t *signature_length)
 {
+    PSA_OVERRIDE(psa_sign_hash, key, alg, hash_external, hash_length, signature_external, signature_size, signature_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(hash_external, hash);
     LOCAL_OUTPUT_DECLARE(signature_external, signature);
@@ -3435,6 +3486,8 @@ psa_status_t psa_verify_hash(mbedtls_svc_key_id_t key,
                              const uint8_t *signature_external,
                              size_t signature_length)
 {
+    PSA_OVERRIDE(psa_verify_hash, key, alg, hash_external, hash_length, signature_external, signature_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(hash_external, hash);
     LOCAL_INPUT_DECLARE(signature_external, signature);
@@ -3463,6 +3516,8 @@ psa_status_t psa_asymmetric_encrypt(mbedtls_svc_key_id_t key,
                                     size_t output_size,
                                     size_t *output_length)
 {
+    PSA_OVERRIDE(psa_asymmetric_encrypt, key, alg, input_external, input_length, salt_external, salt_length, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -3522,6 +3577,8 @@ psa_status_t psa_asymmetric_decrypt(mbedtls_svc_key_id_t key,
                                     size_t output_size,
                                     size_t *output_length)
 {
+    PSA_OVERRIDE(psa_asymmetric_decrypt, key, alg, input_external, input_length, salt_external, salt_length, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -3632,6 +3689,8 @@ psa_status_t psa_sign_hash_start(
     mbedtls_svc_key_id_t key, psa_algorithm_t alg,
     const uint8_t *hash_external, size_t hash_length)
 {
+    PSA_OVERRIDE(psa_sign_hash_start, operation, key, alg, hash_external, hash_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -3703,6 +3762,8 @@ psa_status_t psa_sign_hash_complete(
     uint8_t *signature_external, size_t signature_size,
     size_t *signature_length)
 {
+    PSA_OVERRIDE(psa_sign_hash_complete, operation, signature_external, signature_size, signature_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     LOCAL_OUTPUT_DECLARE(signature_external, signature);
@@ -3755,6 +3816,8 @@ exit:
 psa_status_t psa_sign_hash_abort(
     psa_sign_hash_interruptible_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_sign_hash_abort, operation);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     status = psa_sign_hash_abort_internal(operation);
@@ -3798,6 +3861,8 @@ psa_status_t psa_verify_hash_start(
     const uint8_t *hash_external, size_t hash_length,
     const uint8_t *signature_external, size_t signature_length)
 {
+    PSA_OVERRIDE(psa_verify_hash_start, operation, key, alg, hash_external, hash_length, signature_external, signature_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -3868,6 +3933,8 @@ exit:
 psa_status_t psa_verify_hash_complete(
     psa_verify_hash_interruptible_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_verify_hash_complete, operation);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     /* Check that start has been called first, and that operation has not
@@ -3899,6 +3966,8 @@ exit:
 psa_status_t psa_verify_hash_abort(
     psa_verify_hash_interruptible_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_verify_hash_abort, operation);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     status = psa_verify_hash_abort_internal(operation);
@@ -4505,6 +4574,8 @@ psa_status_t psa_cipher_encrypt_setup(psa_cipher_operation_t *operation,
                                       mbedtls_svc_key_id_t key,
                                       psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_cipher_encrypt_setup, operation, key, alg);
+
     return psa_cipher_setup(operation, key, alg, MBEDTLS_ENCRYPT);
 }
 
@@ -4512,6 +4583,8 @@ psa_status_t psa_cipher_decrypt_setup(psa_cipher_operation_t *operation,
                                       mbedtls_svc_key_id_t key,
                                       psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_cipher_decrypt_setup, operation, key, alg);
+
     return psa_cipher_setup(operation, key, alg, MBEDTLS_DECRYPT);
 }
 
@@ -4520,6 +4593,8 @@ psa_status_t psa_cipher_generate_iv(psa_cipher_operation_t *operation,
                                     size_t iv_size,
                                     size_t *iv_length)
 {
+    PSA_OVERRIDE(psa_cipher_generate_iv, operation, iv_external, iv_size, iv_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     size_t default_iv_length = 0;
 
@@ -4576,6 +4651,8 @@ psa_status_t psa_cipher_set_iv(psa_cipher_operation_t *operation,
                                const uint8_t *iv_external,
                                size_t iv_length)
 {
+    PSA_OVERRIDE(psa_cipher_set_iv, operation, iv_external, iv_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     LOCAL_INPUT_DECLARE(iv_external, iv);
@@ -4620,6 +4697,8 @@ psa_status_t psa_cipher_update(psa_cipher_operation_t *operation,
                                size_t output_size,
                                size_t *output_length)
 {
+    PSA_OVERRIDE(psa_cipher_update, operation, input_external, input_length, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     LOCAL_INPUT_DECLARE(input_external, input);
@@ -4661,6 +4740,8 @@ psa_status_t psa_cipher_finish(psa_cipher_operation_t *operation,
                                size_t output_size,
                                size_t *output_length)
 {
+    PSA_OVERRIDE(psa_cipher_finish, operation, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_GENERIC_ERROR;
 
     LOCAL_OUTPUT_DECLARE(output_external, output);
@@ -4711,6 +4792,8 @@ exit:
 
 psa_status_t psa_cipher_abort(psa_cipher_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_cipher_abort, operation);
+
     if (operation->id == 0) {
         /* The object has (apparently) been initialized but it is not (yet)
          * in use. It's ok to call abort on such an object, and there's
@@ -4735,6 +4818,8 @@ psa_status_t psa_cipher_encrypt(mbedtls_svc_key_id_t key,
                                 size_t output_size,
                                 size_t *output_length)
 {
+    PSA_OVERRIDE(psa_cipher_encrypt, key, alg, input_external, input_length, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot = NULL;
@@ -4812,6 +4897,8 @@ psa_status_t psa_cipher_decrypt(mbedtls_svc_key_id_t key,
                                 size_t output_size,
                                 size_t *output_length)
 {
+    PSA_OVERRIDE(psa_cipher_decrypt, key, alg, input_external, input_length, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot = NULL;
@@ -4940,6 +5027,8 @@ psa_status_t psa_aead_encrypt(mbedtls_svc_key_id_t key,
                               size_t ciphertext_size,
                               size_t *ciphertext_length)
 {
+    PSA_OVERRIDE(psa_aead_encrypt, key, alg, nonce_external, nonce_length, additional_data_external, additional_data_length, plaintext_external, plaintext_length, ciphertext_external, ciphertext_size, ciphertext_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
 
@@ -5006,6 +5095,8 @@ psa_status_t psa_aead_decrypt(mbedtls_svc_key_id_t key,
                               size_t plaintext_size,
                               size_t *plaintext_length)
 {
+    PSA_OVERRIDE(psa_aead_decrypt, key, alg, nonce_external, nonce_length, additional_data_external, additional_data_length, ciphertext_external, ciphertext_length, plaintext_external, plaintext_size, plaintext_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
 
@@ -5188,6 +5279,8 @@ psa_status_t psa_aead_encrypt_setup(psa_aead_operation_t *operation,
                                     mbedtls_svc_key_id_t key,
                                     psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_aead_encrypt_setup, operation, key, alg);
+
     return psa_aead_setup(operation, 1, key, alg);
 }
 
@@ -5196,6 +5289,8 @@ psa_status_t psa_aead_decrypt_setup(psa_aead_operation_t *operation,
                                     mbedtls_svc_key_id_t key,
                                     psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_aead_decrypt_setup, operation, key, alg);
+
     return psa_aead_setup(operation, 0, key, alg);
 }
 
@@ -5240,6 +5335,8 @@ psa_status_t psa_aead_generate_nonce(psa_aead_operation_t *operation,
                                      size_t nonce_size,
                                      size_t *nonce_length)
 {
+    PSA_OVERRIDE(psa_aead_generate_nonce, operation, nonce_external, nonce_size, nonce_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     uint8_t local_nonce[PSA_AEAD_NONCE_MAX_SIZE];
     size_t required_nonce_size = 0;
@@ -5302,6 +5399,8 @@ psa_status_t psa_aead_set_nonce(psa_aead_operation_t *operation,
                                 const uint8_t *nonce_external,
                                 size_t nonce_length)
 {
+    PSA_OVERRIDE(psa_aead_set_nonce, operation, nonce_external, nonce_length);
+
     psa_status_t status;
 
     LOCAL_INPUT_DECLARE(nonce_external, nonce);
@@ -5324,6 +5423,8 @@ psa_status_t psa_aead_set_lengths(psa_aead_operation_t *operation,
                                   size_t ad_length,
                                   size_t plaintext_length)
 {
+    PSA_OVERRIDE(psa_aead_set_lengths, operation, ad_length, plaintext_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     if (operation->id == 0) {
@@ -5395,6 +5496,8 @@ psa_status_t psa_aead_update_ad(psa_aead_operation_t *operation,
                                 const uint8_t *input_external,
                                 size_t input_length)
 {
+    PSA_OVERRIDE(psa_aead_update_ad, operation, input_external, input_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     LOCAL_INPUT_DECLARE(input_external, input);
@@ -5455,6 +5558,8 @@ psa_status_t psa_aead_update(psa_aead_operation_t *operation,
                              size_t output_size,
                              size_t *output_length)
 {
+    PSA_OVERRIDE(psa_aead_update, operation, input_external, input_length, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
 
@@ -5543,6 +5648,8 @@ psa_status_t psa_aead_finish(psa_aead_operation_t *operation,
                              size_t tag_size,
                              size_t *tag_length)
 {
+    PSA_OVERRIDE(psa_aead_finish, operation, ciphertext_external, ciphertext_size, ciphertext_length, tag_external, tag_size, tag_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     LOCAL_OUTPUT_DECLARE(ciphertext_external, ciphertext);
@@ -5596,6 +5703,8 @@ psa_status_t psa_aead_verify(psa_aead_operation_t *operation,
                              const uint8_t *tag_external,
                              size_t tag_length)
 {
+    PSA_OVERRIDE(psa_aead_verify, operation, plaintext_external, plaintext_size, plaintext_length, tag_external, tag_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     LOCAL_OUTPUT_DECLARE(plaintext_external, plaintext);
@@ -5633,6 +5742,8 @@ exit:
 /* Abort an AEAD operation. */
 psa_status_t psa_aead_abort(psa_aead_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_aead_abort, operation);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     if (operation->id == 0) {
@@ -5725,6 +5836,8 @@ static psa_algorithm_t psa_key_derivation_get_kdf_alg(
 
 psa_status_t psa_key_derivation_abort(psa_key_derivation_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_key_derivation_abort, operation);
+
     psa_status_t status = PSA_SUCCESS;
     psa_algorithm_t kdf_alg = psa_key_derivation_get_kdf_alg(operation);
     if (kdf_alg == 0) {
@@ -5796,6 +5909,8 @@ psa_status_t psa_key_derivation_abort(psa_key_derivation_operation_t *operation)
 psa_status_t psa_key_derivation_get_capacity(const psa_key_derivation_operation_t *operation,
                                              size_t *capacity)
 {
+    PSA_OVERRIDE(psa_key_derivation_get_capacity, operation, capacity);
+
     if (operation->alg == 0) {
         /* This is a blank key derivation operation. */
         return PSA_ERROR_BAD_STATE;
@@ -5808,6 +5923,8 @@ psa_status_t psa_key_derivation_get_capacity(const psa_key_derivation_operation_
 psa_status_t psa_key_derivation_set_capacity(psa_key_derivation_operation_t *operation,
                                              size_t capacity)
 {
+    PSA_OVERRIDE(psa_key_derivation_set_capacity, operation, capacity);
+
     if (operation->alg == 0) {
         return PSA_ERROR_BAD_STATE;
     }
@@ -6262,6 +6379,8 @@ psa_status_t psa_key_derivation_output_bytes(
     uint8_t *output_external,
     size_t output_length)
 {
+    PSA_OVERRIDE(psa_key_derivation_output_bytes, operation, output_external, output_length);
+
     psa_status_t status;
     LOCAL_OUTPUT_DECLARE(output_external, output);
 
@@ -6683,6 +6802,8 @@ psa_status_t psa_key_derivation_output_key_custom(
     size_t custom_data_length,
     mbedtls_svc_key_id_t *key)
 {
+    PSA_OVERRIDE(psa_key_derivation_output_key_custom, attributes, operation, custom, custom_data, custom_data_length, key);
+
     psa_status_t status;
     psa_key_slot_t *slot = NULL;
     psa_se_drv_table_entry_t *driver = NULL;
@@ -6738,6 +6859,8 @@ psa_status_t psa_key_derivation_output_key_ext(
     size_t params_data_length,
     mbedtls_svc_key_id_t *key)
 {
+    PSA_OVERRIDE(psa_key_derivation_output_key_ext, attributes, operation, params, params_data_length, key);
+
     return psa_key_derivation_output_key_custom(
         attributes, operation,
         (const psa_custom_key_parameters_t *) params,
@@ -6750,6 +6873,8 @@ psa_status_t psa_key_derivation_output_key(
     psa_key_derivation_operation_t *operation,
     mbedtls_svc_key_id_t *key)
 {
+    PSA_OVERRIDE(psa_key_derivation_output_key, attributes, operation, key);
+
     return psa_key_derivation_output_key_custom(attributes, operation,
                                                 &default_custom_production,
                                                 NULL, 0,
@@ -6950,6 +7075,8 @@ static int psa_key_derivation_allows_free_form_secret_input(
 psa_status_t psa_key_derivation_setup(psa_key_derivation_operation_t *operation,
                                       psa_algorithm_t alg)
 {
+    PSA_OVERRIDE(psa_key_derivation_setup, operation, alg);
+
 #if defined(AT_LEAST_ONE_BUILTIN_KDF)
     psa_status_t status;
 #endif
@@ -7679,6 +7806,8 @@ psa_status_t psa_key_derivation_input_bytes(
     const uint8_t *data_external,
     size_t data_length)
 {
+    PSA_OVERRIDE(psa_key_derivation_input_bytes, operation, step, data_external, data_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(data_external, data);
 
@@ -7699,6 +7828,8 @@ psa_status_t psa_key_derivation_input_integer(
     psa_key_derivation_step_t step,
     uint64_t value)
 {
+    PSA_OVERRIDE(psa_key_derivation_input_integer, operation, step, value);
+
     return psa_key_derivation_input_integer_internal(operation, step, value);
 }
 
@@ -7707,6 +7838,8 @@ psa_status_t psa_key_derivation_input_key(
     psa_key_derivation_step_t step,
     mbedtls_svc_key_id_t key)
 {
+    PSA_OVERRIDE(psa_key_derivation_input_key, operation, step, key);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -7858,6 +7991,8 @@ psa_status_t psa_key_derivation_key_agreement(psa_key_derivation_operation_t *op
                                               const uint8_t *peer_key_external,
                                               size_t peer_key_length)
 {
+    PSA_OVERRIDE(psa_key_derivation_key_agreement, operation, step, private_key, peer_key_external, peer_key_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot;
@@ -7904,6 +8039,8 @@ psa_status_t psa_raw_key_agreement(psa_algorithm_t alg,
                                    size_t output_size,
                                    size_t *output_length)
 {
+    PSA_OVERRIDE(psa_raw_key_agreement, alg, private_key, peer_key_external, peer_key_length, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot = NULL;
@@ -8098,6 +8235,8 @@ psa_status_t psa_random_set_prediction_resistance(unsigned enabled)
 psa_status_t psa_generate_random(uint8_t *output_external,
                                  size_t output_size)
 {
+    PSA_OVERRIDE(psa_generate_random, output_external, output_size);
+
     psa_status_t status;
 
     LOCAL_OUTPUT_DECLARE(output_external, output);
@@ -8261,6 +8400,8 @@ psa_status_t psa_generate_key_custom(const psa_key_attributes_t *attributes,
                                      size_t custom_data_length,
                                      mbedtls_svc_key_id_t *key)
 {
+    PSA_OVERRIDE(psa_generate_key_custom, attributes, custom, custom_data, custom_data_length, key);
+
     psa_status_t status;
     psa_key_slot_t *slot = NULL;
     psa_se_drv_table_entry_t *driver = NULL;
@@ -8351,6 +8492,8 @@ psa_status_t psa_generate_key_ext(const psa_key_attributes_t *attributes,
                                   size_t params_data_length,
                                   mbedtls_svc_key_id_t *key)
 {
+    PSA_OVERRIDE(psa_generate_key_ext, attributes, params, params_data_length, key);
+
     return psa_generate_key_custom(
         attributes,
         (const psa_custom_key_parameters_t *) params,
@@ -8361,6 +8504,8 @@ psa_status_t psa_generate_key_ext(const psa_key_attributes_t *attributes,
 psa_status_t psa_generate_key(const psa_key_attributes_t *attributes,
                               mbedtls_svc_key_id_t *key)
 {
+    PSA_OVERRIDE(psa_generate_key, attributes, key);
+
     return psa_generate_key_custom(attributes,
                                    &default_custom_production,
                                    NULL, 0,
@@ -8610,6 +8755,8 @@ exit:
 
 psa_status_t psa_crypto_init(void)
 {
+    PSA_OVERRIDE(psa_crypto_init);
+
     psa_status_t status;
 
     /* Double initialization is explicitly allowed. Early out if everything is
@@ -8761,6 +8908,8 @@ psa_status_t psa_pake_setup(
     psa_pake_operation_t *operation,
     const psa_pake_cipher_suite_t *cipher_suite)
 {
+    PSA_OVERRIDE(psa_pake_setup, operation, cipher_suite);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     if (operation->stage != PSA_PAKE_OPERATION_STAGE_SETUP) {
@@ -8811,6 +8960,8 @@ psa_status_t psa_pake_set_password_key(
     psa_pake_operation_t *operation,
     mbedtls_svc_key_id_t password)
 {
+    PSA_OVERRIDE(psa_pake_set_password_key, operation, password);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t unlock_status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_key_slot_t *slot = NULL;
@@ -8859,6 +9010,8 @@ psa_status_t psa_pake_set_user(
     const uint8_t *user_id_external,
     size_t user_id_len)
 {
+    PSA_OVERRIDE(psa_pake_set_user, operation, user_id_external, user_id_len);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(user_id_external, user_id);
 
@@ -8903,6 +9056,8 @@ psa_status_t psa_pake_set_peer(
     const uint8_t *peer_id_external,
     size_t peer_id_len)
 {
+    PSA_OVERRIDE(psa_pake_set_peer, operation, peer_id_external, peer_id_len);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     LOCAL_INPUT_DECLARE(peer_id_external, peer_id);
 
@@ -8946,6 +9101,8 @@ psa_status_t psa_pake_set_role(
     psa_pake_operation_t *operation,
     psa_pake_role_t role)
 {
+    PSA_OVERRIDE(psa_pake_set_role, operation, role);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
 
     if (operation->stage != PSA_PAKE_OPERATION_STAGE_COLLECT_INPUTS) {
@@ -9128,6 +9285,8 @@ psa_status_t psa_pake_output(
     size_t output_size,
     size_t *output_length)
 {
+    PSA_OVERRIDE(psa_pake_output, operation, step, output_external, output_size, output_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_crypto_driver_pake_step_t driver_step = PSA_JPAKE_STEP_INVALID;
     LOCAL_OUTPUT_DECLARE(output_external, output);
@@ -9204,6 +9363,8 @@ psa_status_t psa_pake_input(
     const uint8_t *input_external,
     size_t input_length)
 {
+    PSA_OVERRIDE(psa_pake_input, operation, step, input_external, input_length);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_crypto_driver_pake_step_t driver_step = PSA_JPAKE_STEP_INVALID;
     const size_t max_input_length = (size_t) PSA_PAKE_INPUT_SIZE(operation->alg,
@@ -9279,6 +9440,8 @@ psa_status_t psa_pake_get_implicit_key(
     psa_pake_operation_t *operation,
     psa_key_derivation_operation_t *output)
 {
+    PSA_OVERRIDE(psa_pake_get_implicit_key, operation, output);
+
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
     psa_status_t abort_status = PSA_ERROR_CORRUPTION_DETECTED;
     uint8_t shared_key[MBEDTLS_PSA_JPAKE_BUFFER_SIZE];
@@ -9327,6 +9490,8 @@ exit:
 psa_status_t psa_pake_abort(
     psa_pake_operation_t *operation)
 {
+    PSA_OVERRIDE(psa_pake_abort, operation);
+
     psa_status_t status = PSA_SUCCESS;
 
     if (operation->stage == PSA_PAKE_OPERATION_STAGE_COMPUTATION) {
