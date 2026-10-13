@@ -1,0 +1,146 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "spdxVersion": "SPDX-2.3",
+  "creationInfo": {
+    "created": "2026-10-13T10:08:14Z",
+    "creators": [
+      "Organization: NXP"
+    ],
+    "licenseListVersion": "3.28"
+  },
+  "name": "smw-mbedtls-3.6",
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://nxp.com/spdx/243e970e-0101-429b-acb2-9b724ebf6b05",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05",
+      "name": "smw-mbedtls",
+      "versionInfo": "3.6",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: smw-mbedtls",
+      "supplier": "NOASSERTION",
+      "externalRefs": [],
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05---89a19619-b2b7-421b-ab89-3b74cb1f04a8",
+      "name": "mbed",
+      "versionInfo": "3.6.6",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "homepage": "http://mbed.org/",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: fedora",
+      "supplier": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceLocator": "f9b0de68-8f69-4629-93bb-c8f142745bc2",
+          "referenceType": "BlackDuck-ComponentOrigin"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:rpm/fedora/mbedtls-devel@3.6.6-2.fc45?arch=x86_64",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05---127e1332-3b55-418e-abe8-ea1eb33938ee",
+      "name": "mbed TLS",
+      "versionInfo": "3.6.5",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "homepage": "https://www.trustedfirmware.org/",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: opensuse",
+      "supplier": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceLocator": "a1314af9-742c-4c87-9e1a-3ffc88a7fc2e",
+          "referenceType": "BlackDuck-ComponentOrigin"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:arm:mbed_tls:3.6.5:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:arm_ltd:mbedtls_formerly_polarssl:3.6.5:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:mbed:mbedtls:3.6.5:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:polarssl:polarssl:3.6.5:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:o:arm:mbed_tls:3.6.5:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:rpm/opensuse/mbedtls@3.6.5-1.2?arch=x86_64",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05---3811554b-abc1-47ec-8c83-0ebac069224f",
+      "name": "mbedtls3-dev",
+      "versionInfo": "3.6.7",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: alpine",
+      "supplier": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceLocator": "f73f2fab-666c-4651-a164-bd347146d45b",
+          "referenceType": "BlackDuck-ComponentOrigin"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/alpine/mbedtls3-dev@3.6.7-r0?arch=s390x",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05"
+    },
+    {
+      "spdxElementId": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05",
+      "relationshipType": "DYNAMIC_LINK",
+      "relatedSpdxElement": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05---127e1332-3b55-418e-abe8-ea1eb33938ee"
+    },
+    {
+      "spdxElementId": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05",
+      "relationshipType": "DYNAMIC_LINK",
+      "relatedSpdxElement": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05---3811554b-abc1-47ec-8c83-0ebac069224f"
+    },
+    {
+      "spdxElementId": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05",
+      "relationshipType": "DYNAMIC_LINK",
+      "relatedSpdxElement": "SPDXRef-package-243e970e-0101-429b-acb2-9b724ebf6b05---89a19619-b2b7-421b-ab89-3b74cb1f04a8"
+    }
+  ]
+}
